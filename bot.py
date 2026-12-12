@@ -29,6 +29,13 @@ def csv_int_list(value: str | None) -> list[int]:
     return [int(item.strip()) for item in (value or "").split(",") if item.strip()]
 
 
+def alert_channel_ids(name: str) -> list[int]:
+    channel_ids = csv_int_list(os.getenv(name))
+    if channel_ids:
+        return channel_ids
+    return csv_int_list(os.getenv("DISCORD_CHANNEL_ID"))
+
+
 def env_int(name: str, default: int = 0) -> int:
     value = os.getenv(name)
     if value is None or value.strip() == "":
@@ -53,8 +60,8 @@ def env_bool(name: str, default: bool = False) -> bool:
 
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 GUILD_ID = env_int("GUILD_ID")
-LIVE_ALERT_CHANNEL_IDS = csv_int_list(os.getenv("LIVE_ALERT_CHANNEL_IDS"))
-VIDEO_ALERT_CHANNEL_IDS = csv_int_list(os.getenv("VIDEO_ALERT_CHANNEL_IDS"))
+LIVE_ALERT_CHANNEL_IDS = alert_channel_ids("LIVE_ALERT_CHANNEL_IDS")
+VIDEO_ALERT_CHANNEL_IDS = alert_channel_ids("VIDEO_ALERT_CHANNEL_IDS")
 POLL_SECONDS = env_int("POLL_SECONDS", 60)
 MENTION_EVERYONE = env_bool("MENTION_EVERYONE")
 MENTION_ROLE_ID = env_int("MENTION_ROLE_ID")
