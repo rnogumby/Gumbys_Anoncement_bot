@@ -45,6 +45,8 @@ The bot can remain private and still run in your own server.
 
 ## 3. Invite the bot to your server
 
+[Authorize the bot](https://discord.com/oauth2/authorize?client_id=1581194316787748987&permissions=2147503104&scope=bot%20applications.commands)
+
 Create an invite with:
 
 - `bot`
