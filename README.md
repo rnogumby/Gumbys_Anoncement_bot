@@ -7,6 +7,9 @@ It supports multiple Discord alert channels and multiple channels for each
 platform. It stores seen stream/video IDs in a JSON state file so alerts are
 not repeated after a restart.
 
+> **Docker users:** For setup that runs the bot in the background, see
+> [Docker_setup.md](Docker_setup.md).
+
 ## Requirements
 
 - Windows or another system with Python 3.10 or newer
