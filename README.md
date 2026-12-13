@@ -1,11 +1,13 @@
 # Discord Live and Video Notification Bot
 
 This bot sends Discord alerts when configured Twitch or Kick channels go live,
-and when configured YouTube channels publish a new video or live stream.
+and when configured YouTube channels publish a new video or start a live
+stream. It uses Discord webhooks, so it does not require a Discord bot token,
+Developer Portal application, or slash commands.
 
-It supports multiple Discord alert channels and multiple channels for each
-platform. It stores seen stream/video IDs in a JSON state file so alerts are
-not repeated after a restart.
+It uses two Discord channels: one for live streams and one for YouTube
+uploaded videos. It stores seen stream/video IDs in a JSON state file so alerts
+are not repeated after a restart.
 
 > **Docker users:** For setup that runs the bot in the background, see
 > [Docker_setup.md](Docker_setup.md).
@@ -13,8 +15,7 @@ not repeated after a restart.
 ## Requirements
 
 - Windows or another system with Python 3.10 or newer
-- A Discord application and bot token
-- A Discord server where the bot is invited
+- A Discord server where you can create webhooks
 - Twitch developer credentials only if Twitch alerts are used
 - YouTube channel IDs only if YouTube alerts are used
 - Kick usernames only if Kick alerts are used
@@ -33,43 +34,21 @@ If `py` is unavailable, use:
 python -m pip install -r requirements.txt
 ```
 
-## 2. Create the Discord bot
+## 2. Create two Discord webhooks
 
-1. Open the Discord Developer Portal.
-2. Create an application.
-3. Open **Bot** and add a bot user.
-4. Copy the bot token.
-5. Keep **Public Bot** disabled while testing.
+The bot uses one webhook for Twitch, Kick, and YouTube live alerts, and another
+for YouTube uploaded videos.
 
-The bot can remain private and still run in your own server.
-
-## 3. Invite the bot to your server
-
-[Authorize the bot](https://discord.com/oauth2/authorize?client_id=1581194316787748987&permissions=2147503104&scope=bot%20applications.commands)
-
-Create an invite with:
-
-- `bot`
-- `applications.commands`
-
-Use a permission integer that includes:
-
-- View Channels
-- Send Messages
-- Embed Links
-- Use Slash Commands
-- Mention Everyone, only if `MENTION_EVERYONE=true`
-
-The bot does not need Administrator.
-
-After inviting it, check the target Discord channel's permissions:
+For each channel:
 
 1. Right-click the channel.
-2. Open **Edit Channel > Permissions**.
-3. Add the bot role.
-4. Allow **View Channel**, **Send Messages**, and **Embed Links**.
+2. Select **Edit Channel > Integrations > Webhooks**.
+3. Create a webhook and copy its URL.
+4. Store the live-channel URL as `LIVE_WEBHOOK_URL`.
+5. Store the video-channel URL as `VIDEO_WEBHOOK_URL`.
 
-If the channel is private, the bot role must also have permission to view it.
+You need the **Manage Webhooks** permission in both channels. The webhook URL
+acts as a secret password, so do not share it or commit it to Git.
 
 ## 4. Configure the `.env` file
 
@@ -84,10 +63,8 @@ Copy-Item .env.example .env
 The `.env` file uses this format:
 
 ```env
-DISCORD_TOKEN=
-GUILD_ID=
-LIVE_ALERT_CHANNEL_IDS=
-VIDEO_ALERT_CHANNEL_IDS=
+LIVE_WEBHOOK_URL=
+VIDEO_WEBHOOK_URL=
 
 TWITCH_CLIENT_ID=
 TWITCH_CLIENT_SECRET=
@@ -105,32 +82,14 @@ STATE_FILE=notification_state.json
 
 ### Discord values
 
-`DISCORD_TOKEN`
+`LIVE_WEBHOOK_URL`
 
-The bot token from the Discord Developer Portal.
+The webhook URL for the channel that receives Twitch, Kick, and YouTube live
+alerts.
 
-`GUILD_ID`
+`VIDEO_WEBHOOK_URL`
 
-Your Discord server ID. Enable Discord Developer Mode, right-click the server,
-and select **Copy Server ID**.
-
-`LIVE_ALERT_CHANNEL_IDS`
-
-Discord channel IDs that receive Twitch and Kick live alerts. Separate multiple
-IDs with commas:
-
-```env
-LIVE_ALERT_CHANNEL_IDS=123456789012345678,987654321098765432
-```
-
-`VIDEO_ALERT_CHANNEL_IDS`
-
-Discord channel IDs that receive YouTube upload/live-stream alerts. Separate
-multiple IDs with commas:
-
-```env
-VIDEO_ALERT_CHANNEL_IDS=123456789012345678,987654321098765432
-```
+The webhook URL for the channel that receives YouTube uploaded videos.
 
 `MENTION_EVERYONE`
 
@@ -174,8 +133,8 @@ To find your channel ID:
 2. Go to **Settings > Channel > Advanced settings**.
 3. Copy the **Channel ID** beginning with `UC`.
 
-YouTube monitoring uses YouTube's public RSS feed and does not require a
-YouTube API key.
+YouTube monitoring uses YouTube's public RSS feed and public watch pages to
+identify current live streams. It does not require a YouTube API key.
 
 ### Kick values
 
@@ -213,7 +172,7 @@ python bot.py
 The console should show:
 
 ```text
-Logged in as <bot-name>
+Webhook notification bot started
 ```
 
 Keep the PowerShell window open while the bot is running.
@@ -244,30 +203,19 @@ to reset the bot's seen-content history.
 
 ## Troubleshooting
 
-### `Missing Access` while syncing commands
+### `404 Not Found` or `401 Unauthorized` from a webhook
 
-The bot cannot access the configured `GUILD_ID`.
-
-- Confirm the server ID is correct.
-- Confirm the bot is invited to that server.
-- Confirm the invite included `bot` and `applications.commands`.
-
-### `403 Forbidden (error code: 50013): Missing Permissions`
-
-The bot cannot post in the target channel.
-
-- Enable **View Channels**, **Send Messages**, and **Embed Links** on the bot
-  role.
-- Add the bot role to the target channel and allow those permissions there.
-- Check category permissions and channel-specific permission overrides.
+- Re-copy the webhook URL from Discord.
+- Confirm the webhook was not deleted or regenerated.
+- Confirm the URL is stored without extra spaces or quotes.
 
 ### The bot connects but sends no alerts
 
-- Confirm `LIVE_ALERT_CHANNEL_IDS` or `VIDEO_ALERT_CHANNEL_IDS` contains a
-  real Discord channel ID.
+- Confirm `LIVE_WEBHOOK_URL` and `VIDEO_WEBHOOK_URL` are set correctly.
 - Confirm the platform channel list is not blank.
 - Confirm the state file does not already contain the stream/video ID.
-- Check the console for `Unable to check` or `Unable to access` messages.
+- Check the console for `Unable to check`, `Unable to classify`, or
+  `Unable to send webhook` messages.
 
 ### Twitch is not checked
 
@@ -284,15 +232,8 @@ TWITCH_CHANNELS=
 The ID must begin with `UC`. A channel name, username, or `@handle` is not a
 YouTube channel ID.
 
-### Discord slash command does not appear
-
-- Confirm `GUILD_ID` is correct.
-- Confirm the bot invite included `applications.commands`.
-- Restart the bot and wait for command sync.
-- Confirm the bot has **Use Slash Commands** permission.
-
 ## Security
 
 - Never commit `.env`.
-- Never share your Discord bot token.
-- If a token is exposed, reset it in the Discord Developer Portal.
+- Never share a Discord webhook URL.
+- If a webhook URL is exposed, delete it in Discord and create a replacement.

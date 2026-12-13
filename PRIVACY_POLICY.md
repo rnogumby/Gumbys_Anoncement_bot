@@ -8,9 +8,8 @@ This Privacy Policy describes how the Gumbys Announcement Bot processes data.
 
 The bot processes:
 
-- Discord server, channel, and role IDs configured by the bot operator.
-- Discord announcement text and titles entered through `/announce`.
-- The Discord display name shown in the `/announce` embed footer.
+- Discord webhook URLs configured by the bot operator.
+- Discord role IDs configured for mentions.
 - Configured Twitch usernames, YouTube channel IDs, and Kick usernames.
 - Twitch stream IDs, YouTube video IDs, and Kick stream IDs used to prevent
   duplicate alerts.
@@ -22,11 +21,10 @@ The bot does not read Discord messages or store Discord user profiles.
 The bot uses this information to:
 
 - Post automatic Twitch, Kick, and YouTube alerts to configured Discord
-  channels.
-- Post manual `/announce` messages requested by an Administrator.
+  channels through webhooks.
 - Remember which platform content has already been announced.
 
-Announcement text and titles are posted to Discord. The bot does not store
+Alert titles and descriptions are posted to Discord. The bot does not store
 them in a database.
 
 ## Storage
@@ -35,7 +33,7 @@ The bot stores seen platform IDs and initialized channel names in a local
 `notification_state.json` file. This file is not committed to GitHub.
 
 The bot operator is responsible for securing the local configuration,
-including the Discord bot token and `.env` file.
+including webhook URLs and the `.env` file.
 
 ## Third-party services
 
@@ -50,8 +48,8 @@ Those services process requests according to their own privacy policies.
 
 ## Removal
 
-A Discord server administrator can remove the bot from the server at any time.
-The bot operator can delete the local state file to remove saved platform IDs.
+A Discord server administrator can delete a webhook at any time. The bot
+operator can delete the local state file to remove saved platform IDs.
 
 ## Contact
 

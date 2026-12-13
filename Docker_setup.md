@@ -15,8 +15,8 @@ From the project folder, copy the example configuration:
 Copy-Item .env.example .env
 ```
 
-Enter your Discord token, server ID, channel IDs, and any platform
-credentials needed by the bot.
+Enter your two Discord webhook URLs and any platform credentials needed by the
+bot.
 
 ## 3. Start the bot
 
@@ -36,7 +36,7 @@ View the container logs:
 docker compose logs -f
 ```
 
-The bot should display `Logged in as <bot-name>`.
+The logs should show `Webhook notification bot started`.
 
 ## Docker commands
 

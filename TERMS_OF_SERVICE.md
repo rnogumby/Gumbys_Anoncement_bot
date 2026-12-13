@@ -6,9 +6,8 @@ These Terms of Service govern use of the Gumbys Announcement Bot.
 
 ## Use of the bot
 
-The bot sends Twitch, Kick, and YouTube alerts to configured Discord channels.
-It also provides an `/announce` command for Discord Administrators to send
-manual announcements.
+The bot sends Twitch, Kick, and YouTube alerts to configured Discord channels
+through Discord webhooks.
 
 By adding or using the bot, you agree to:
 
@@ -20,11 +19,8 @@ By adding or using the bot, you agree to:
 
 ## Permissions
 
-The bot requires permission to view channels and send messages. The
-`/announce` command requires Administrator permission.
-
-Server administrators can remove the bot or revoke its channel permissions at
-any time.
+The bot operator needs permission to create webhooks in the target channels.
+Server administrators can delete webhooks at any time.
 
 ## Availability
 
@@ -40,7 +36,7 @@ alert.
 The bot processes Discord configuration data and platform IDs as described in
 the [Privacy Policy](PRIVACY_POLICY.md).
 
-The bot operator is responsible for securing the Discord bot token and local
+The bot operator is responsible for securing webhook URLs and local
 configuration.
 
 ## Termination

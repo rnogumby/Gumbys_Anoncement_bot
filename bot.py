@@ -2,13 +2,11 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 import xml.etree.ElementTree as ET
 
 import aiohttp
-import discord
-from discord import app_commands
-from discord.ext import tasks
 from dotenv import load_dotenv
 
 
@@ -23,17 +21,6 @@ logger = logging.getLogger("gumbys_bot")
 
 def csv_list(value: str | None) -> list[str]:
     return [item.strip() for item in (value or "").split(",") if item.strip()]
-
-
-def csv_int_list(value: str | None) -> list[int]:
-    return [int(item.strip()) for item in (value or "").split(",") if item.strip()]
-
-
-def alert_channel_ids(name: str) -> list[int]:
-    channel_ids = csv_int_list(os.getenv(name))
-    if channel_ids:
-        return channel_ids
-    return csv_int_list(os.getenv("DISCORD_CHANNEL_ID"))
 
 
 def env_int(name: str, default: int = 0) -> int:
@@ -58,10 +45,8 @@ def env_bool(name: str, default: bool = False) -> bool:
     raise ValueError(f"{name} must be true or false")
 
 
-DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
-GUILD_ID = env_int("GUILD_ID")
-LIVE_ALERT_CHANNEL_IDS = alert_channel_ids("LIVE_ALERT_CHANNEL_IDS")
-VIDEO_ALERT_CHANNEL_IDS = alert_channel_ids("VIDEO_ALERT_CHANNEL_IDS")
+LIVE_WEBHOOK_URL = os.getenv("LIVE_WEBHOOK_URL")
+VIDEO_WEBHOOK_URL = os.getenv("VIDEO_WEBHOOK_URL")
 POLL_SECONDS = env_int("POLL_SECONDS", 60)
 MENTION_EVERYONE = env_bool("MENTION_EVERYONE")
 MENTION_ROLE_ID = env_int("MENTION_ROLE_ID")
@@ -75,11 +60,6 @@ KICK_CHANNELS = csv_list(os.getenv("KICK_CHANNELS"))
 
 if POLL_SECONDS <= 0:
     raise ValueError("POLL_SECONDS must be greater than zero")
-
-intents = discord.Intents.default()
-client = discord.Client(intents=intents)
-tree = app_commands.CommandTree(client)
-command_guild = discord.Object(id=GUILD_ID) if GUILD_ID else None
 
 
 class NotificationState:
@@ -206,68 +186,79 @@ class TwitchMonitor:
 twitch_monitor: TwitchMonitor | None = None
 
 
-def twitch_embed(stream: dict) -> discord.Embed:
+def twitch_embed(stream: dict) -> dict:
     channel_name = stream["user_name"]
     thumbnail_url = stream["thumbnail_url"].replace("{width}", "640").replace(
         "{height}", "360"
     )
-    embed = discord.Embed(
-        title=f"{channel_name} is live on Twitch",
-        description=stream["title"],
-        url=f"https://twitch.tv/{stream['user_login']}",
-        color=discord.Color.purple(),
-    )
-    embed.add_field(name="Game", value=stream["game_name"] or "Not set", inline=True)
-    embed.add_field(
-        name="Viewers",
-        value=f"{stream['viewer_count']:,}",
-        inline=True,
-    )
-    embed.set_image(url=thumbnail_url)
-    embed.set_footer(text="Twitch live notification")
-    return embed
+    return {
+        "title": f"{channel_name} is live on Twitch",
+        "description": stream["title"],
+        "url": f"https://twitch.tv/{stream['user_login']}",
+        "color": 0x9146FF,
+        "fields": [
+            {
+                "name": "Game",
+                "value": stream["game_name"] or "Not set",
+                "inline": True,
+            },
+            {
+                "name": "Viewers",
+                "value": f"{stream['viewer_count']:,}",
+                "inline": True,
+            },
+        ],
+        "image": {"url": thumbnail_url},
+        "footer": {"text": "Twitch live notification"},
+    }
 
 
-def kick_embed(stream: dict, channel_name: str) -> discord.Embed:
+def kick_embed(stream: dict, channel_name: str) -> dict:
     thumbnail = stream.get("thumbnail")
     thumbnail_url = thumbnail.get("url") if isinstance(thumbnail, dict) else None
-    embed = discord.Embed(
-        title=f"{channel_name} is live on Kick",
-        description=stream.get("stream_title") or "Live now",
-        url=f"https://kick.com/{channel_name}",
-        color=discord.Color.green(),
-    )
-    embed.add_field(
-        name="Category",
-        value=stream.get("categories", [{}])[0].get("name", "Not set")
-        if stream.get("categories")
-        else "Not set",
-        inline=True,
-    )
-    embed.add_field(
-        name="Viewers",
-        value=f"{stream.get('viewer_count', 0):,}",
-        inline=True,
-    )
+    embed = {
+        "title": f"{channel_name} is live on Kick",
+        "description": stream.get("stream_title") or "Live now",
+        "url": f"https://kick.com/{channel_name}",
+        "color": 0x53FC18,
+        "fields": [
+            {
+                "name": "Category",
+                "value": stream.get("categories", [{}])[0].get("name", "Not set")
+                if stream.get("categories")
+                else "Not set",
+                "inline": True,
+            },
+            {
+                "name": "Viewers",
+                "value": f"{stream.get('viewer_count', 0):,}",
+                "inline": True,
+            },
+        ],
+        "footer": {"text": "Kick live notification"},
+    }
     if thumbnail_url:
-        embed.set_image(url=thumbnail_url)
-    embed.set_footer(text="Kick live notification")
+        embed["image"] = {"url": thumbnail_url}
     return embed
 
 
-def youtube_embed(entry: dict) -> discord.Embed:
-    embed = discord.Embed(
-        title="New YouTube upload or live stream",
-        description=f"**{entry['title']}**",
-        url=entry["url"],
-        color=discord.Color.red(),
-    )
-    embed.set_author(name=entry["channel_name"])
-    embed.set_image(
-        url=f"https://i.ytimg.com/vi/{entry['video_id']}/hqdefault.jpg"
-    )
-    embed.set_footer(text="YouTube notification")
-    return embed
+def youtube_embed(entry: dict, is_live: bool) -> dict:
+    return {
+        "title": "New YouTube live stream"
+        if is_live
+        else "New YouTube upload",
+        "description": f"**{entry['title']}**",
+        "url": entry["url"],
+        "color": 0xFF0000,
+        "author": {"name": entry["channel_name"]},
+        "image": {
+            "url": (
+                "https://i.ytimg.com/vi/"
+                f"{entry['video_id']}/hqdefault.jpg"
+            )
+        },
+        "footer": {"text": "YouTube notification"},
+    }
 
 
 def notification_content() -> str | None:
@@ -278,39 +269,44 @@ def notification_content() -> str | None:
     return None
 
 
-def notification_mentions() -> discord.AllowedMentions:
-    return discord.AllowedMentions(
-        everyone=MENTION_EVERYONE,
-        roles=bool(MENTION_ROLE_ID),
-        users=False,
-    )
+def notification_mentions() -> dict:
+    allowed_mentions = {"parse": [], "roles": []}
+    if MENTION_EVERYONE:
+        allowed_mentions["parse"].append("everyone")
+    if MENTION_ROLE_ID:
+        allowed_mentions["roles"].append(str(MENTION_ROLE_ID))
+    return allowed_mentions
 
 
 async def send_notification(
-    channels: list[discord.abc.Messageable],
-    embed: discord.Embed,
+    session: aiohttp.ClientSession,
+    webhook_url: str,
+    embed: dict,
 ) -> bool:
-    sent_any = False
-    for channel in channels:
-        try:
-            await channel.send(
-                content=notification_content(),
-                embed=embed,
-                allowed_mentions=notification_mentions(),
-            )
-            sent_any = True
-        except discord.HTTPException as error:
-            logger.error(
-                "Unable to send notification to channel %s: %s",
-                channel.id,
-                error,
-            )
-    return sent_any
+    payload = {
+        "embeds": [embed],
+        "allowed_mentions": notification_mentions(),
+    }
+    content = notification_content()
+    if content:
+        payload["content"] = content
+
+    try:
+        async with session.post(
+            webhook_url,
+            json=payload,
+            timeout=15,
+        ) as response:
+            response.raise_for_status()
+    except (aiohttp.ClientError, asyncio.TimeoutError) as error:
+        logger.error("Unable to send webhook notification: %s", error)
+        return False
+    return True
 
 
 async def poll_twitch(
     session: aiohttp.ClientSession,
-    channels: list[discord.abc.Messageable],
+    webhook_url: str,
 ) -> None:
     global twitch_monitor
 
@@ -351,7 +347,14 @@ async def poll_twitch(
             continue
 
         if stream and not state.has_seen("twitch", stream["id"]):
-            if not await send_notification(channels, twitch_embed(stream)):
+            if not webhook_url:
+                logger.warning("LIVE_WEBHOOK_URL is missing; Twitch alert skipped")
+                continue
+            if not await send_notification(
+                session,
+                webhook_url,
+                twitch_embed(stream),
+            ):
                 continue
             state.mark_seen("twitch", stream["id"])
             changed = True
@@ -362,7 +365,7 @@ async def poll_twitch(
 
 async def poll_kick(
     session: aiohttp.ClientSession,
-    channels: list[discord.abc.Messageable],
+    webhook_url: str,
 ) -> None:
     if not KICK_CHANNELS:
         return
@@ -394,8 +397,12 @@ async def poll_kick(
             continue
 
         if stream and not state.has_seen("kick", str(stream["id"])):
+            if not webhook_url:
+                logger.warning("LIVE_WEBHOOK_URL is missing; Kick alert skipped")
+                continue
             if not await send_notification(
-                channels,
+                session,
+                webhook_url,
                 kick_embed(stream, normalized_name),
             ):
                 continue
@@ -441,7 +448,8 @@ def parse_youtube_feed(xml_text: str) -> list[dict]:
 
 async def poll_youtube(
     session: aiohttp.ClientSession,
-    channels: list[discord.abc.Messageable],
+    live_webhook_url: str,
+    video_webhook_url: str,
 ) -> None:
     changed = False
 
@@ -476,7 +484,21 @@ async def poll_youtube(
         for entry in reversed(entries):
             if state.has_seen("youtube", entry["video_id"]):
                 continue
-            if not await send_notification(channels, youtube_embed(entry)):
+            is_live = await is_youtube_live(session, entry["video_id"])
+            if is_live is None:
+                continue
+            webhook_url = live_webhook_url if is_live else video_webhook_url
+            if not webhook_url:
+                webhook_name = (
+                    "LIVE_WEBHOOK_URL" if is_live else "VIDEO_WEBHOOK_URL"
+                )
+                logger.warning("%s is missing; YouTube alert skipped", webhook_name)
+                continue
+            if not await send_notification(
+                session,
+                webhook_url,
+                youtube_embed(entry, is_live),
+            ):
                 continue
             state.mark_seen("youtube", entry["video_id"])
             changed = True
@@ -485,113 +507,54 @@ async def poll_youtube(
         state.save()
 
 
-@client.event
-async def on_ready() -> None:
-    await tree.sync(guild=command_guild)
-    if (
-        LIVE_ALERT_CHANNEL_IDS or VIDEO_ALERT_CHANNEL_IDS
-    ) and not notification_loop.is_running():
-        notification_loop.start()
-    elif not LIVE_ALERT_CHANNEL_IDS and not VIDEO_ALERT_CHANNEL_IDS:
-        logger.warning(
-            "LIVE_ALERT_CHANNEL_IDS and VIDEO_ALERT_CHANNEL_IDS are missing; "
-            "notifications are disabled"
+async def is_youtube_live(
+    session: aiohttp.ClientSession,
+    video_id: str,
+) -> bool | None:
+    try:
+        async with session.get(
+            f"https://www.youtube.com/watch?v={video_id}",
+            timeout=15,
+        ) as response:
+            response.raise_for_status()
+            html = await response.text()
+    except (aiohttp.ClientError, asyncio.TimeoutError) as error:
+        logger.error(
+            "Unable to classify YouTube video %s: %s",
+            video_id,
+            error,
         )
-    logger.info("Logged in as %s", client.user)
+        return None
+
+    return bool(re.search(r'"isLiveNow"\s*:\s*true', html))
 
 
-async def resolve_channels(channel_ids: list[int]) -> list[discord.abc.Messageable]:
-    channels: list[discord.abc.Messageable] = []
-    for channel_id in channel_ids:
-        try:
-            channel = client.get_channel(channel_id)
-            if channel is None:
-                channel = await client.fetch_channel(channel_id)
-        except discord.HTTPException as error:
-            logger.error(
-                "Unable to access notification channel %s: %s",
-                channel_id,
-                error,
-            )
-            continue
-
-        if not isinstance(channel, discord.abc.Messageable):
-            logger.error(
-                "Channel %s is not message-capable",
-                channel_id,
-            )
-            continue
-        channels.append(channel)
-    return channels
-
-
-@tasks.loop(seconds=POLL_SECONDS)
 async def notification_loop() -> None:
-    live_channels = await resolve_channels(LIVE_ALERT_CHANNEL_IDS)
-    video_channels = await resolve_channels(VIDEO_ALERT_CHANNEL_IDS)
-
-    async with aiohttp.ClientSession() as session:
-        await poll_twitch(session, live_channels)
-        await poll_kick(session, live_channels)
-        await poll_youtube(session, video_channels)
-
-
-@notification_loop.before_loop
-async def before_notification_loop() -> None:
-    await client.wait_until_ready()
+    while True:
+        async with aiohttp.ClientSession() as session:
+            await poll_twitch(session, LIVE_WEBHOOK_URL or "")
+            await poll_kick(session, LIVE_WEBHOOK_URL or "")
+            await poll_youtube(
+                session,
+                LIVE_WEBHOOK_URL or "",
+                VIDEO_WEBHOOK_URL or "",
+            )
+        await asyncio.sleep(POLL_SECONDS)
 
 
-@tree.command(
-    name="announce",
-    description="Send an @everyone announcement to a specific channel",
-    guild=command_guild,
-)
-@app_commands.describe(
-    channel="The channel where the announcement will be posted",
-    title="The title of your announcement",
-    message="The main announcement text",
-)
-@app_commands.checks.has_permissions(administrator=True)
-async def announce(
-    interaction: discord.Interaction,
-    channel: discord.TextChannel,
-    title: str,
-    message: str,
-) -> None:
-    embed = discord.Embed(
-        title=f"📢 {title}",
-        description=message,
-        color=discord.Color.blurple(),
-    )
-    embed.set_footer(text=f"Posted by {interaction.user.display_name}")
-
-    allowed_mentions = discord.AllowedMentions(everyone=True)
-
-    await channel.send(
-        content="@everyone",
-        embed=embed,
-        allowed_mentions=allowed_mentions,
-    )
-
-    await interaction.response.send_message(
-        f"Announcement sent to {channel.mention}!",
-        ephemeral=True,
-    )
-
-
-@announce.error
-async def announce_error(
-    interaction: discord.Interaction,
-    error: app_commands.AppCommandError,
-) -> None:
-    if isinstance(error, app_commands.MissingPermissions):
-        await interaction.response.send_message(
-            "You need Administrator permissions to use this command.",
-            ephemeral=True,
+async def main() -> None:
+    if not LIVE_WEBHOOK_URL:
+        logger.warning(
+            "LIVE_WEBHOOK_URL is missing; Twitch, Kick, and YouTube "
+            "live alerts are disabled"
         )
+    if not VIDEO_WEBHOOK_URL:
+        logger.warning(
+            "VIDEO_WEBHOOK_URL is missing; YouTube video alerts are disabled"
+        )
+    logger.info("Webhook notification bot started")
+    await notification_loop()
 
 
-if not DISCORD_TOKEN:
-    raise RuntimeError("DISCORD_TOKEN is missing")
-
-client.run(DISCORD_TOKEN)
+if __name__ == "__main__":
+    asyncio.run(main())
