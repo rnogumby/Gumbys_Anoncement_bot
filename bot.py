@@ -556,5 +556,6 @@ async def main() -> None:
     await notification_loop()
 
 
+# Start the bot only when this file is run directly.
 if __name__ == "__main__":
     asyncio.run(main())
