@@ -229,6 +229,54 @@ Discord delivery without publishing a new video.
 Do not edit the normal `notification_state.json` unless you intentionally want
 to reset the bot's seen-content history.
 
+## Uninstall
+
+Stop the bot before removing it. In the dashboard, use **Stop**. In a
+PowerShell window running `bot.py`, press `Ctrl+C`.
+
+### Python installation
+
+If you installed the dependencies in a virtual environment, delete that
+environment. Otherwise, optionally remove the packages from your current
+Python environment:
+
+```powershell
+py -m pip uninstall -r requirements.txt -y
+```
+
+If `py` is unavailable, use `python` instead.
+
+Then delete the bot project folder. Before deleting it, decide whether to keep
+`notification_state.json` (or the file named by `STATE_FILE`) to preserve the
+bot's seen-content history.
+
+Delete `.env` as well because it contains your Discord webhook URLs and other
+configuration secrets.
+
+### Standalone Windows executable
+
+Stop the executable, then delete:
+
+- `GumbysAnnouncementBot.exe`
+- `.env`
+- `notification_state.json` or the state file named by `STATE_FILE`
+
+The executable is not installed as a Windows application, so there is no
+separate uninstall entry in **Apps > Installed apps**.
+
+### Docker installation
+
+From the project folder, remove the container, network, and locally built
+image:
+
+```powershell
+docker compose down --rmi local --volumes
+```
+
+Delete the project folder afterward. This also removes `.env` and the mounted
+`notification_state.json` from the project folder. Keep the state file before
+deleting the folder if you want to preserve its seen-content history.
+
 ## Troubleshooting
 
 ### `404 Not Found` or `401 Unauthorized` from a webhook
