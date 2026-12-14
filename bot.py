@@ -3,15 +3,30 @@ import json
 import logging
 import os
 import re
+import sys
 import threading
 import time
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import aiohttp
 from dotenv import load_dotenv
 
 
-load_dotenv()
+def application_directory() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def resolve_state_file(value: str) -> str:
+    path = Path(value)
+    if getattr(sys, "frozen", False) and not path.is_absolute():
+        return str(application_directory() / path)
+    return str(path)
+
+
+load_dotenv(application_directory() / ".env")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,7 +77,9 @@ POLL_SECONDS = env_int("POLL_SECONDS", 60)
 LIVE_CONFIRMATION_SECONDS = env_int("LIVE_CONFIRMATION_SECONDS", 180)
 MENTION_EVERYONE = env_bool("MENTION_EVERYONE")
 MENTION_ROLE_ID = env_int("MENTION_ROLE_ID")
-STATE_FILE = os.getenv("STATE_FILE") or "notification_state.json"
+STATE_FILE = resolve_state_file(
+    os.getenv("STATE_FILE") or "notification_state.json"
+)
 
 TWITCH_CLIENT_ID = os.getenv("TWITCH_CLIENT_ID")
 TWITCH_CLIENT_SECRET = os.getenv("TWITCH_CLIENT_SECRET")

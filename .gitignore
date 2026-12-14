@@ -2,3 +2,6 @@
 notification_state*.json
 __pycache__/
 *.py[cod]
+build/
+dist/
+*.spec
