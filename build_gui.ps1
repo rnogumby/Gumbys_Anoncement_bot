@@ -10,7 +10,7 @@ if (Test-Path $venvPython) {
     $python = "py"
 }
 
-& $python -m pip install -r requirements-build.txt
+& $python -m pip install -r requirements.txt
 if ($LASTEXITCODE -ne 0) {
     throw "Failed to install build dependencies."
 }
