@@ -75,6 +75,7 @@ YOUTUBE_CHANNEL_IDS=
 KICK_CHANNELS=
 
 POLL_SECONDS=60
+LIVE_CONFIRMATION_SECONDS=180
 MENTION_EVERYONE=false
 MENTION_ROLE_ID=
 STATE_FILE=notification_state.json
@@ -152,6 +153,12 @@ Kick API key.
 `POLL_SECONDS`
 
 How often the bot checks platforms. The default is 60 seconds.
+
+`LIVE_CONFIRMATION_SECONDS`
+
+How long Twitch, Kick, or YouTube live streams must remain live before an
+alert is sent. The default is 180 seconds. If a stream goes offline during
+this delay, the timer resets and the alert is not sent.
 
 `STATE_FILE`
 
