@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+import sys
 import threading
 
 import aiohttp
@@ -91,15 +92,22 @@ def add_shadow(widget: QtWidgets.QWidget, color: QtGui.QColor) -> None:
     widget.setGraphicsEffect(shadow)
 
 
-def load_windows_font(app: QtWidgets.QApplication) -> None:
-    for font_path in WINDOWS_FONT_PATHS:
-        if not os.path.exists(font_path):
-            continue
-        font_id = QtGui.QFontDatabase.addApplicationFont(font_path)
-        families = QtGui.QFontDatabase.applicationFontFamilies(font_id)
-        if families:
-            app.setFont(QtGui.QFont(families[0], 10))
-            return
+def load_application_font(app: QtWidgets.QApplication) -> None:
+    if sys.platform.startswith("win"):
+        for font_path in WINDOWS_FONT_PATHS:
+            if not os.path.exists(font_path):
+                continue
+            font_id = QtGui.QFontDatabase.addApplicationFont(font_path)
+            families = QtGui.QFontDatabase.applicationFontFamilies(font_id)
+            if families:
+                app.setFont(QtGui.QFont(families[0], 10))
+                return
+
+    app.setFont(
+        QtGui.QFontDatabase.systemFont(
+            QtGui.QFontDatabase.SystemFont.GeneralFont
+        )
+    )
 
 
 def channel_detail(count: int) -> str:
@@ -545,7 +553,7 @@ def main() -> int:
     app = QtWidgets.QApplication([])
     app.setStyle("Fusion")
     app.setApplicationName(APP_TITLE)
-    load_windows_font(app)
+    load_application_font(app)
     window = DashboardWindow()
     window.show()
     return app.exec()
