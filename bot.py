@@ -10,6 +10,7 @@ import aiohttp
 from dotenv import load_dotenv
 
 
+# Load configuration from .env when it exists.
 load_dotenv()
 
 logging.basicConfig(
@@ -19,10 +20,12 @@ logging.basicConfig(
 logger = logging.getLogger("notification_bot")
 
 
+# Convert comma-separated environment values into a clean list.
 def csv_list(value: str | None) -> list[str]:
     return [item.strip() for item in (value or "").split(",") if item.strip()]
 
 
+# Read an integer environment value, or use the supplied default.
 def env_int(name: str, default: int = 0) -> int:
     value = os.getenv(name)
     if value is None or value.strip() == "":
@@ -33,6 +36,7 @@ def env_int(name: str, default: int = 0) -> int:
         raise ValueError(f"{name} must be an integer") from error
 
 
+# Read a boolean environment value from common true/false spellings.
 def env_bool(name: str, default: bool = False) -> bool:
     value = os.getenv(name)
     if value is None or value.strip() == "":
@@ -45,6 +49,7 @@ def env_bool(name: str, default: bool = False) -> bool:
     raise ValueError(f"{name} must be true or false")
 
 
+# Webhook destinations for live alerts and YouTube uploaded videos.
 LIVE_WEBHOOK_URL = os.getenv("LIVE_WEBHOOK_URL")
 VIDEO_WEBHOOK_URL = os.getenv("VIDEO_WEBHOOK_URL")
 POLL_SECONDS = env_int("POLL_SECONDS", 60)
@@ -58,6 +63,7 @@ TWITCH_CHANNELS = csv_list(os.getenv("TWITCH_CHANNELS"))
 YOUTUBE_CHANNEL_IDS = csv_list(os.getenv("YOUTUBE_CHANNEL_IDS"))
 KICK_CHANNELS = csv_list(os.getenv("KICK_CHANNELS"))
 
+# Reject invalid polling intervals before the bot starts.
 if POLL_SECONDS <= 0:
     raise ValueError("POLL_SECONDS must be greater than zero")
 
@@ -68,6 +74,7 @@ class NotificationState:
         self.data = self._load()
 
     def _load(self) -> dict:
+        # Start with an empty state when this is the first run.
         if not os.path.exists(self.path):
             return {
                 "twitch": {
@@ -116,6 +123,7 @@ class NotificationState:
             seen.append(item_id)
 
     def save(self) -> None:
+        # Write to a temporary file first so an interrupted save is safer.
         temporary_path = f"{self.path}.tmp"
         with open(temporary_path, "w", encoding="utf-8") as state_file:
             json.dump(self.data, state_file, indent=2)
@@ -139,6 +147,7 @@ class TwitchMonitor:
         self.token_expires_at = 0.0
 
     async def _get_access_token(self) -> str:
+        # Reuse the Twitch token until it is close to expiring.
         if self.access_token and time.monotonic() < self.token_expires_at:
             return self.access_token
 
@@ -262,6 +271,7 @@ def youtube_embed(entry: dict, is_live: bool) -> dict:
 
 
 def notification_content() -> str | None:
+    # Prefer a configured role mention over @everyone.
     if MENTION_ROLE_ID:
         return f"<@&{MENTION_ROLE_ID}>"
     if MENTION_EVERYONE:
@@ -283,6 +293,7 @@ async def send_notification(
     webhook_url: str,
     embed: dict,
 ) -> bool:
+    # Discord webhooks receive JSON payloads containing embeds and mentions.
     payload = {
         "embeds": [embed],
         "allowed_mentions": notification_mentions(),
@@ -319,6 +330,7 @@ async def poll_twitch(
         )
         return
 
+    # Create the monitor once so its Twitch access token is reused.
     if twitch_monitor is None:
         twitch_monitor = TwitchMonitor(
             session,
@@ -414,6 +426,7 @@ async def poll_kick(
 
 
 def parse_youtube_feed(xml_text: str) -> list[dict]:
+    # Read the public YouTube Atom feed and extract each video entry.
     namespaces = {
         "atom": "http://www.w3.org/2005/Atom",
         "yt": "http://www.youtube.com/xml/schemas/2015",
@@ -484,6 +497,7 @@ async def poll_youtube(
         for entry in reversed(entries):
             if state.has_seen("youtube", entry["video_id"]):
                 continue
+            # Classify the entry before choosing the live or video webhook.
             is_live = await is_youtube_live(session, entry["video_id"])
             if is_live is None:
                 continue
@@ -526,10 +540,12 @@ async def is_youtube_live(
         )
         return None
 
+    # YouTube includes this field in the public watch-page data for live videos.
     return bool(re.search(r'"isLiveNow"\s*:\s*true', html))
 
 
 async def notification_loop() -> None:
+    # Poll all configured platforms, then wait for the next interval.
     while True:
         async with aiohttp.ClientSession() as session:
             await poll_twitch(session, LIVE_WEBHOOK_URL or "")
@@ -543,6 +559,7 @@ async def notification_loop() -> None:
 
 
 async def main() -> None:
+    # Report missing destinations without starting unsupported delivery paths.
     if not LIVE_WEBHOOK_URL:
         logger.warning(
             "LIVE_WEBHOOK_URL is missing; Twitch, Kick, and YouTube "
