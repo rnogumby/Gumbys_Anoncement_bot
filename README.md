@@ -192,9 +192,10 @@ The executable is written to `dist\GumbysAnnouncementBot.exe`. Copy `.env.exampl
 to `.env` beside the executable and enter your settings. The executable does not
 include your `.env` file or webhook credentials.
 
-The dashboard uses the same `.env` configuration as `bot.py`. Use **Start** to
-run the bot in the background, **Stop** to shut it down cleanly, and **Test** to
-send a test notification to `LIVE_WEBHOOK_URL`.
+The dashboard uses the same `.env` configuration as `bot.py`. When you launch
+`gui.py` or `GumbysAnnouncementBot.exe`, the bot starts immediately—no
+**Start** click is required. Use **Stop** to shut it down cleanly, **Start** to
+restart it, and **Test** to send a test notification to `LIVE_WEBHOOK_URL`.
 
 The console should show:
 

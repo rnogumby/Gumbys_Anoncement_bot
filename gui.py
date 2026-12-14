@@ -199,6 +199,7 @@ class DashboardWindow(QtWidgets.QMainWindow):
         self._configure_logging()
         self._build_ui()
         self._set_stopped()
+        self._start_bot()
 
     def _configure_logging(self) -> None:
         self.log_handler.signals.message.connect(self._append_log)
