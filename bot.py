@@ -18,6 +18,16 @@ logging.basicConfig(
 )
 logger = logging.getLogger("notification_bot")
 
+MAX_SEEN_IDS = 500
+DEFAULT_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
 
 def csv_list(value: str | None) -> list[str]:
     return [item.strip() for item in (value or "").split(",") if item.strip()]
@@ -117,8 +127,17 @@ class NotificationState:
         seen = self.data[source][key]
         if item_id not in seen:
             seen.append(item_id)
+            if len(seen) > MAX_SEEN_IDS:
+                self.data[source][key] = seen[-MAX_SEEN_IDS:]
 
     def save(self) -> None:
+        for source, key in (
+            ("twitch", "seen_stream_ids"),
+            ("youtube", "seen_video_ids"),
+            ("kick", "seen_stream_ids"),
+        ):
+            self.data[source][key] = self.data[source][key][-MAX_SEEN_IDS:]
+
         temporary_path = f"{self.path}.tmp"
         with open(temporary_path, "w", encoding="utf-8") as state_file:
             json.dump(self.data, state_file, indent=2)
@@ -238,9 +257,10 @@ def kick_embed(stream: dict, channel_name: str) -> dict:
         "fields": [
             {
                 "name": "Category",
-                "value": stream.get("categories", [{}])[0].get("name", "Not set")
-                if stream.get("categories")
-                else "Not set",
+                "value": (stream.get("categories") or [{}])[0].get(
+                    "name",
+                    "Not set",
+                ),
                 "inline": True,
             },
             {
@@ -398,6 +418,7 @@ async def poll_kick(
         try:
             async with session.get(
                 f"https://kick.com/api/v2/channels/{normalized_name}",
+                headers={"Accept": "application/json"},
                 timeout=15,
             ) as response:
                 response.raise_for_status()
@@ -504,7 +525,12 @@ async def poll_youtube(
 
         if not state.is_initialized("youtube", channel_id):
             for entry in entries:
-                state.mark_seen("youtube", entry["video_id"])
+                status = await get_youtube_status(
+                    session,
+                    entry["video_id"],
+                )
+                if status in {"live", "video"}:
+                    state.mark_seen("youtube", entry["video_id"])
             state.mark_initialized("youtube", channel_id)
             state.save()
             continue
@@ -512,9 +538,13 @@ async def poll_youtube(
         for entry in reversed(entries):
             if state.has_seen("youtube", entry["video_id"]):
                 continue
-            is_live = await is_youtube_live(session, entry["video_id"])
-            if is_live is None:
+            status = await get_youtube_status(
+                session,
+                entry["video_id"],
+            )
+            if status is None or status == "upcoming":
                 continue
+            is_live = status == "live"
             live_key = f"youtube:{entry['video_id']}"
             if is_live and not live_alert_is_ready(live_key, True):
                 continue
@@ -537,13 +567,14 @@ async def poll_youtube(
             state.save()
 
 
-async def is_youtube_live(
+async def get_youtube_status(
     session: aiohttp.ClientSession,
     video_id: str,
-) -> bool | None:
+) -> str | None:
     try:
         async with session.get(
             f"https://www.youtube.com/watch?v={video_id}",
+            cookies={"CONSENT": "YES+cb"},
             timeout=15,
         ) as response:
             response.raise_for_status()
@@ -556,19 +587,22 @@ async def is_youtube_live(
         )
         return None
 
-    return bool(re.search(r'"isLiveNow"\s*:\s*true', html))
+    if re.search(r'"isLiveNow"\s*:\s*true', html):
+        return "live"
+    if re.search(r'"isUpcoming"\s*:\s*true', html):
+        return "upcoming"
+    return "video"
 
 
-async def notification_loop() -> None:
+async def notification_loop(session: aiohttp.ClientSession) -> None:
     while True:
-        async with aiohttp.ClientSession() as session:
-            await poll_twitch(session, LIVE_WEBHOOK_URL or "")
-            await poll_kick(session, LIVE_WEBHOOK_URL or "")
-            await poll_youtube(
-                session,
-                LIVE_WEBHOOK_URL or "",
-                VIDEO_WEBHOOK_URL or "",
-            )
+        await poll_twitch(session, LIVE_WEBHOOK_URL or "")
+        await poll_kick(session, LIVE_WEBHOOK_URL or "")
+        await poll_youtube(
+            session,
+            LIVE_WEBHOOK_URL or "",
+            VIDEO_WEBHOOK_URL or "",
+        )
         await asyncio.sleep(POLL_SECONDS)
 
 
@@ -583,7 +617,8 @@ async def main() -> None:
             "VIDEO_WEBHOOK_URL is missing; YouTube video alerts are disabled"
         )
     logger.info("Webhook notification bot started")
-    await notification_loop()
+    async with aiohttp.ClientSession(headers=DEFAULT_HEADERS) as session:
+        await notification_loop(session)
 
 
 if __name__ == "__main__":
