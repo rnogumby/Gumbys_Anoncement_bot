@@ -176,6 +176,16 @@ From the bot folder:
 python bot.py
 ```
 
+To launch the 3D-style desktop dashboard:
+
+```powershell
+python gui.py
+```
+
+The dashboard uses the same `.env` configuration as `bot.py`. Use **Start** to
+run the bot in the background, **Stop** to shut it down cleanly, and **Test** to
+send a test notification to `LIVE_WEBHOOK_URL`.
+
 The console should show:
 
 ```text

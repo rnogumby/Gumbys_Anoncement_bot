@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import xml.etree.ElementTree as ET
 
@@ -594,8 +595,28 @@ async def get_youtube_status(
     return "video"
 
 
-async def notification_loop(session: aiohttp.ClientSession) -> None:
-    while True:
+async def interruptible_sleep(
+    seconds: int,
+    stop_event: threading.Event | None,
+) -> None:
+    if stop_event is None:
+        await asyncio.sleep(seconds)
+        return
+
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + seconds
+    while not stop_event.is_set():
+        remaining = deadline - loop.time()
+        if remaining <= 0:
+            return
+        await asyncio.sleep(min(remaining, 0.25))
+
+
+async def notification_loop(
+    session: aiohttp.ClientSession,
+    stop_event: threading.Event | None = None,
+) -> None:
+    while stop_event is None or not stop_event.is_set():
         await poll_twitch(session, LIVE_WEBHOOK_URL or "")
         await poll_kick(session, LIVE_WEBHOOK_URL or "")
         await poll_youtube(
@@ -603,10 +624,10 @@ async def notification_loop(session: aiohttp.ClientSession) -> None:
             LIVE_WEBHOOK_URL or "",
             VIDEO_WEBHOOK_URL or "",
         )
-        await asyncio.sleep(POLL_SECONDS)
+        await interruptible_sleep(POLL_SECONDS, stop_event)
 
 
-async def main() -> None:
+async def main(stop_event: threading.Event | None = None) -> None:
     if not LIVE_WEBHOOK_URL:
         logger.warning(
             "LIVE_WEBHOOK_URL is missing; Twitch, Kick, and YouTube "
@@ -618,7 +639,8 @@ async def main() -> None:
         )
     logger.info("Webhook notification bot started")
     async with aiohttp.ClientSession(headers=DEFAULT_HEADERS) as session:
-        await notification_loop(session)
+        await notification_loop(session, stop_event)
+    logger.info("Webhook notification bot stopped")
 
 
 if __name__ == "__main__":
