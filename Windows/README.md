@@ -78,7 +78,8 @@ The dashboard starts the bot automatically. Use **Stop** to stop it and
 ## Uninstall
 
 Download this `Windows` folder and run `uninstall.exe`. It removes the
-application directory and the Start Menu shortcut.
+application directory, the Start Menu shortcut, and the Python 3.14 user
+installation when the installer created it.
 
 To uninstall a custom installation location:
 

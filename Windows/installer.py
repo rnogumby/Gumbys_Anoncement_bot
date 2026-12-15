@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -142,15 +143,15 @@ def install_system_python() -> None:
         )
 
 
-def ensure_python() -> list[str]:
+def ensure_python() -> tuple[list[str], bool]:
     try:
-        return find_python()
+        return find_python(), False
     except InstallerError:
         print("Python 3.10 or newer was not found. Installing it...")
         install_system_python()
 
     try:
-        return find_python()
+        return find_python(), True
     except InstallerError as error:
         raise InstallerError(
             "Python was installed but could not be found. Restart the installer."
@@ -266,6 +267,29 @@ def create_env_file(target: Path) -> None:
     shutil.copy2(example, env_file)
 
 
+def create_install_manifest(target: Path, python_installed: bool) -> None:
+    local_app_data = os.environ.get(
+        "LOCALAPPDATA",
+        str(Path.home() / "AppData" / "Local"),
+    )
+    python_directory = None
+    if python_installed:
+        python_directory = (
+            Path(local_app_data) / "Programs" / "Python" / "Python314"
+        )
+
+    manifest = {
+        "version": 1,
+        "target": str(target),
+        "python_installed_by_installer": python_installed,
+        "python_directory": str(python_directory) if python_directory else None,
+    }
+    (target / "install_manifest.json").write_text(
+        json.dumps(manifest, indent=2),
+        encoding="utf-8",
+    )
+
+
 def create_start_menu_shortcut(target: Path, launcher: Path) -> None:
     if os.name != "nt":
         return
@@ -325,7 +349,8 @@ def install(args: argparse.Namespace) -> None:
     try:
         copy_source(source, target)
         create_env_file(target)
-        python_command = ensure_python()
+        python_command, python_installed = ensure_python()
+        create_install_manifest(target, python_installed)
         venv_python = create_environment(target, python_command)
         launcher, _ = create_launchers(target)
         if not args.no_shortcut:
