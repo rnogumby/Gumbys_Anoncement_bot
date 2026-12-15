@@ -247,8 +247,9 @@ restart it, and **Test** to send a test notification to `LIVE_WEBHOOK_URL`.
 
 Use **Settings** in the dashboard to edit all `.env` values without opening a
 text editor. The settings dialog updates the `.env` file beside the application
-and applies the values immediately. Existing comments and unrecognized keys
-in `.env` are preserved.
+and applies the values immediately. Enable **Show secret values** to reveal
+the webhook URLs and Twitch client secret for verification. Existing comments
+and unrecognized keys in `.env` are preserved.
 
 The console should show:
 

@@ -331,6 +331,10 @@ class SettingsDialog(QtWidgets.QDialog):
         general_layout.addRow("State file", self.state_file)
         tabs.addTab(general_tab, "General")
 
+        self.show_secrets = QtWidgets.QCheckBox("Show secret values")
+        self.show_secrets.toggled.connect(self._set_secret_visibility)
+        layout.addWidget(self.show_secrets)
+
         buttons = QtWidgets.QDialogButtonBox(
             QtWidgets.QDialogButtonBox.Save
             | QtWidgets.QDialogButtonBox.Cancel
@@ -338,6 +342,16 @@ class SettingsDialog(QtWidgets.QDialog):
         buttons.accepted.connect(self._save)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+
+    def _set_secret_visibility(self, visible: bool) -> None:
+        echo_mode = (
+            QtWidgets.QLineEdit.Normal
+            if visible
+            else QtWidgets.QLineEdit.Password
+        )
+        self.live_webhook.setEchoMode(echo_mode)
+        self.video_webhook.setEchoMode(echo_mode)
+        self.twitch_client_secret.setEchoMode(echo_mode)
 
     def _save(self) -> None:
         values = {
