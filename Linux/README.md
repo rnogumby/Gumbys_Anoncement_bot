@@ -2,6 +2,26 @@
 
 This guide supports Linux only.
 
+## Install with curl
+
+Run the installer directly:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rnogumby/Gumbys_Anoncement_bot/main/Linux/install.sh | sh
+```
+
+To choose another location:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rnogumby/Gumbys_Anoncement_bot/main/Linux/install.sh | sh -s -- --target /path/to/folder
+```
+
+To install without opening the dashboard:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rnogumby/Gumbys_Anoncement_bot/main/Linux/install.sh | sh -s -- --no-launch
+```
+
 ## Install with install.sh
 
 Download this `Linux` folder, then run:
