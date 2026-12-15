@@ -1,0 +1,86 @@
+# Windows installation
+
+This guide supports Windows only.
+
+## Install with installer.exe
+
+Download this `Windows` folder and run `installer.exe`.
+
+The installer:
+
+- Uses the application source bundled in `installer.exe`.
+- Installs Python when needed.
+- Creates a virtual environment.
+- Installs dependencies.
+- Creates `.env`.
+- Adds a Start Menu shortcut and launcher.
+- Opens the dashboard.
+
+The default install location is:
+
+```text
+%LOCALAPPDATA%\Programs\GumbysAnnouncementBot
+```
+
+To choose another location, run:
+
+```powershell
+.\installer.exe --target C:\path\to\folder
+```
+
+To install without opening the dashboard:
+
+```powershell
+.\installer.exe --no-launch
+```
+
+## Build installer.exe from source
+
+From this folder:
+
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File .\build_installer.ps1
+.\installer.exe
+```
+
+## Build the dashboard executable
+
+From this folder:
+
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File .\build_gui.ps1
+```
+
+The executable is written to `GumbysAnnouncementBot.exe`. Copy
+`.env.example` to `.env` beside the executable and enter your settings.
+
+## Configure
+
+Open **Settings** in the dashboard and enter your Discord webhook URLs and any
+platform credentials. The settings dialog writes the application `.env` file.
+
+Enable **Show secret values** to verify webhook URLs and the Twitch client
+secret.
+
+Use `.env.example` as the complete list of available `.env` values.
+
+## Run
+
+Use the Start Menu shortcut or:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\GumbysAnnouncementBot\run_gui.cmd"
+```
+
+The dashboard starts the bot automatically. Use **Stop** to stop it and
+**Start** to restart it.
+
+## Uninstall
+
+Stop the dashboard, then delete:
+
+- `%LOCALAPPDATA%\Programs\GumbysAnnouncementBot`
+- The `Gumbys Announcement Bot` Start Menu shortcut
+- `.env` and `notification_state.json` from the install folder
+
+Keep `notification_state.json` if you want to preserve seen-content history.

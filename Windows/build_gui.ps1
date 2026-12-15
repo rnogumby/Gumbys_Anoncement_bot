@@ -20,15 +20,16 @@ if ($LASTEXITCODE -ne 0) {
     --noconsole `
     --onefile `
     --name GumbysAnnouncementBot `
+    --distpath $projectRoot `
+    --workpath (Join-Path $projectRoot "build") `
+    --specpath $projectRoot `
     gui.py
 
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed."
 }
 
-Copy-Item .env.example "dist\.env.example" -Force
-
-$executable = Join-Path $projectRoot "dist\GumbysAnnouncementBot.exe"
+$executable = Join-Path $projectRoot "GumbysAnnouncementBot.exe"
 $hash = Get-FileHash $executable -Algorithm SHA256
 Write-Host ""
 Write-Host "Executable: $executable"

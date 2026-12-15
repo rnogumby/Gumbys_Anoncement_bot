@@ -117,12 +117,15 @@ def install_system_python() -> None:
         return
 
     apt_get = shutil.which("apt-get")
+    brew = shutil.which("brew")
     dnf = shutil.which("dnf")
     yum = shutil.which("yum")
     pacman = shutil.which("pacman")
     zypper = shutil.which("zypper")
 
-    if apt_get:
+    if brew:
+        subprocess.run([brew, "install", "python"], check=True)
+    elif apt_get:
         run_privileged([apt_get, "update"])
         run_privileged([apt_get, "install", "-y", "python3", "python3-venv"])
     elif dnf:
@@ -183,6 +186,11 @@ def download_source(source_url: str, temp_directory: Path) -> Path:
 
 
 def source_root(source_url: str) -> tuple[Path, tempfile.TemporaryDirectory[str] | None]:
+    if getattr(sys, "frozen", False):
+        bundled_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+        if all((bundled_root / name).exists() for name in REQUIRED_SOURCE_FILES):
+            return bundled_root, None
+
     local_root = Path(__file__).resolve().parent
     if all((local_root / name).exists() for name in REQUIRED_SOURCE_FILES):
         return local_root, None

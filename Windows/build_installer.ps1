@@ -21,13 +21,20 @@ if ($LASTEXITCODE -ne 0) {
     --onefile `
     --console `
     --name installer `
+    --distpath $projectRoot `
+    --workpath (Join-Path $projectRoot "build") `
+    --specpath $projectRoot `
+    --add-data "bot.py;." `
+    --add-data "gui.py;." `
+    --add-data "requirements.txt;." `
+    --add-data ".env.example;." `
     installer.py
 
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed."
 }
 
-$executable = Join-Path $projectRoot "dist\installer.exe"
+$executable = Join-Path $projectRoot "installer.exe"
 $hash = Get-FileHash $executable -Algorithm SHA256
 Write-Host ""
 Write-Host "Installer: $executable"
