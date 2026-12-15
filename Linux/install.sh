@@ -2,7 +2,7 @@
 
 set -eu
 
-INSTALLER_URL="https://raw.githubusercontent.com/rnogumby/Gumbys_Anoncement_bot/main/Linux/installer.py?raw=1"
+INSTALLER_URL="https://raw.githubusercontent.com/rnogumby/Gumbys_Anoncement_bot/caf09c9/Linux/installer.py"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 LOCAL_INSTALLER="$SCRIPT_DIR/installer.py"
 
