@@ -23,7 +23,6 @@ WINDOWS_PYTHON_URL = (
     "python-3.14.0-amd64.exe"
 )
 REQUIRED_SOURCE_FILES = ("bot.py", "gui.py", "requirements.txt", ".env.example")
-SOURCE_DIRECTORY = "Linux"
 
 
 class InstallerError(RuntimeError):
@@ -180,7 +179,10 @@ def download_source(source_url: str, temp_directory: Path) -> Path:
     extracted.mkdir()
     safe_extract(zip_path, extracted)
 
-    candidates = (extracted, *extracted.rglob(SOURCE_DIRECTORY))
+    candidates = (
+        extracted,
+        *(candidate for candidate in extracted.rglob("*") if candidate.is_dir()),
+    )
     for candidate in candidates:
         if not candidate.is_dir():
             continue
