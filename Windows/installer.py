@@ -37,6 +37,13 @@ def default_target() -> Path:
     return Path.home() / ".local" / "share" / "gumbys-announcement-bot"
 
 
+def prompt_for_target(default: Path) -> Path:
+    print("Choose where to install the application.")
+    print(f"Press Enter to use the default: {default}")
+    choice = input("Installation directory: ").strip()
+    return (Path(choice).expanduser() if choice else default).resolve()
+
+
 def python_candidates() -> list[list[str]]:
     candidates = []
     if os.name == "nt":
@@ -338,7 +345,11 @@ def launch_application(target: Path, venv_python: Path) -> None:
 
 
 def install(args: argparse.Namespace) -> None:
-    target = Path(args.target).expanduser().resolve()
+    target = (
+        Path(args.target).expanduser().resolve()
+        if args.target
+        else prompt_for_target(default_target())
+    )
     print(f"Installation directory: {target}")
 
     if args.dry_run:
@@ -374,8 +385,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--target",
-        default=str(default_target()),
-        help="Installation directory.",
+        default=None,
+        help="Installation directory. If omitted, prompt for one.",
     )
     parser.add_argument(
         "--source-url",
