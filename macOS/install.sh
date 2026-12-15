@@ -2,7 +2,7 @@
 
 set -eu
 
-INSTALLER_URL="https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/refs/heads/main/macOS/installer.py"
+INSTALLER_URL="https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/main/macOS/installer.py"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 LOCAL_INSTALLER="$SCRIPT_DIR/installer.py"
 
