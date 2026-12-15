@@ -23,6 +23,7 @@ WINDOWS_PYTHON_URL = (
     "python-3.14.0-amd64.exe"
 )
 REQUIRED_SOURCE_FILES = ("bot.py", "gui.py", "requirements.txt", ".env.example")
+SOURCE_DIRECTORY = "Linux"
 
 
 class InstallerError(RuntimeError):
@@ -179,7 +180,10 @@ def download_source(source_url: str, temp_directory: Path) -> Path:
     extracted.mkdir()
     safe_extract(zip_path, extracted)
 
-    for candidate in (extracted, *extracted.iterdir()):
+    candidates = (extracted, *extracted.rglob(SOURCE_DIRECTORY))
+    for candidate in candidates:
+        if not candidate.is_dir():
+            continue
         if all((candidate / name).exists() for name in REQUIRED_SOURCE_FILES):
             return candidate
     raise InstallerError("Downloaded source did not contain the application files.")
