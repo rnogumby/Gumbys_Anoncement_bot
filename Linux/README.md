@@ -7,19 +7,19 @@ This guide supports Linux only.
 Run the installer directly:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rnogumby/Gumbys_Anoncement_bot/main/Linux/install.sh | sh
+curl -fsSL https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/refs/heads/main/Linux/install.sh | sh
 ```
 
 To choose another location:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rnogumby/Gumbys_Anoncement_bot/main/Linux/install.sh | sh -s -- --target /path/to/folder
+curl -fsSL https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/refs/heads/main/Linux/install.sh | sh -s -- --target /path/to/folder
 ```
 
 To install without opening the dashboard:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rnogumby/Gumbys_Anoncement_bot/main/Linux/install.sh | sh -s -- --no-launch
+curl -fsSL https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/refs/heads/main/Linux/install.sh | sh -s -- --no-launch
 ```
 
 ## Install with install.sh
