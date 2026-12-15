@@ -22,8 +22,9 @@ The default install location is:
 %LOCALAPPDATA%\Programs\GumbysAnnouncementBot
 ```
 
-When you run `installer.exe` without arguments, it prompts you to choose
-the installation directory. Press Enter to use the default location.
+When you run `installer.exe` without arguments, it opens a Windows folder
+picker so you can choose the installation directory. Cancel the picker to use
+the default location.
 
 To choose a location without an interactive prompt, run:
 

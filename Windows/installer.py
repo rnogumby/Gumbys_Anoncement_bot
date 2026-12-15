@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tkinter
+import tkinter.filedialog
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -38,6 +40,23 @@ def default_target() -> Path:
 
 
 def prompt_for_target(default: Path) -> Path:
+    if os.name == "nt":
+        try:
+            root = tkinter.Tk()
+            try:
+                root.withdraw()
+                root.attributes("-topmost", True)
+                choice = tkinter.filedialog.askdirectory(
+                    parent=root,
+                    initialdir=str(default),
+                    title="Choose installation directory",
+                )
+            finally:
+                root.destroy()
+            return (Path(choice).expanduser() if choice else default).resolve()
+        except tkinter.TclError as error:
+            print(f"Could not open the folder picker ({error}); using the console prompt.")
+
     print("Choose where to install the application.")
     print(f"Press Enter to use the default: {default}")
     choice = input("Installation directory: ").strip()
