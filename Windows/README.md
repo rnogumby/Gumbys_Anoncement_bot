@@ -77,10 +77,20 @@ The dashboard starts the bot automatically. Use **Stop** to stop it and
 
 ## Uninstall
 
-Stop the dashboard, then delete:
+Download this `Windows` folder and run `uninstall.exe`. It removes the
+application directory and the Start Menu shortcut.
 
-- `%LOCALAPPDATA%\Programs\GumbysAnnouncementBot`
-- The `Gumbys Announcement Bot` Start Menu shortcut
-- `.env` and `notification_state.json` from the install folder
+To uninstall a custom installation location:
 
-Keep `notification_state.json` if you want to preserve seen-content history.
+```powershell
+.\uninstall.exe --target C:\path\to\folder
+```
+
+## Build uninstall.exe from source
+
+From this folder:
+
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File .\build_uninstaller.ps1
+.\uninstall.exe
+```
