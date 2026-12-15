@@ -2,7 +2,7 @@
 
 set -eu
 
-INSTALLER_URL="https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/main/macOS/installer.py"
+INSTALLER_URL="https://api.github.com/repos/rnogumby/Gumbys_Anoncement_bot/contents/macOS/installer.py?ref=main"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 LOCAL_INSTALLER="$SCRIPT_DIR/installer.py"
 
@@ -27,9 +27,10 @@ if [ -f "$LOCAL_INSTALLER" ]; then
 else
     TEMP_INSTALLER=$(mktemp)
     trap 'rm -f "$TEMP_INSTALLER"' EXIT
-    "$PYTHON" -c \
-        'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
-        "$INSTALLER_URL" "$TEMP_INSTALLER"
+    curl -fsSL \
+        -H 'Accept: application/vnd.github.raw+json' \
+        "$INSTALLER_URL" \
+        -o "$TEMP_INSTALLER"
     INSTALLER="$TEMP_INSTALLER"
 fi
 
