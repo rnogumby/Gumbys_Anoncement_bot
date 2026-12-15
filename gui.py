@@ -1,10 +1,12 @@
 import asyncio
 import logging
 import os
+import re
 import sys
 import threading
 
 import aiohttp
+from dotenv import dotenv_values
 from PySide6 import QtCore, QtGui, QtWidgets
 
 import bot
@@ -185,6 +187,186 @@ class PlatformCard(QtWidgets.QFrame):
         layout.addWidget(status_label)
 
         add_shadow(self, QtGui.QColor(accent).lighter(120))
+        self.detail_label = detail_label
+        self.status_label = status_label
+
+    def update_values(self, detail: str, status: str) -> None:
+        self.detail_label.setText(detail)
+        self.status_label.setText(status.upper())
+
+
+ENV_KEYS = (
+    "LIVE_WEBHOOK_URL",
+    "VIDEO_WEBHOOK_URL",
+    "TWITCH_CLIENT_ID",
+    "TWITCH_CLIENT_SECRET",
+    "TWITCH_CHANNELS",
+    "YOUTUBE_CHANNEL_IDS",
+    "KICK_CHANNELS",
+    "POLL_SECONDS",
+    "LIVE_CONFIRMATION_SECONDS",
+    "MENTION_EVERYONE",
+    "MENTION_ROLE_ID",
+    "STATE_FILE",
+)
+
+
+def env_file_path() -> str:
+    return str(bot.application_directory() / ".env")
+
+
+def read_env_values() -> dict[str, str]:
+    path = env_file_path()
+    source = path if os.path.exists(path) else str(
+        bot.application_directory() / ".env.example"
+    )
+    values = dotenv_values(source)
+    return {
+        key: "" if values.get(key) is None else str(values[key])
+        for key in ENV_KEYS
+    }
+
+
+def write_env_values(values: dict[str, str]) -> None:
+    path = env_file_path()
+    existing = ""
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as env_file:
+            existing = env_file.read()
+
+    lines = existing.splitlines()
+    found: set[str] = set()
+    updated_lines: list[str] = []
+    for line in lines:
+        match = re.match(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=", line)
+        if match and match.group(1) in values:
+            key = match.group(1)
+            updated_lines.append(f"{key}={values[key]}")
+            found.add(key)
+        else:
+            updated_lines.append(line)
+
+    for key in ENV_KEYS:
+        if key not in found:
+            updated_lines.append(f"{key}={values[key]}")
+
+    with open(path, "w", encoding="utf-8", newline="\n") as env_file:
+        env_file.write("\n".join(updated_lines).rstrip() + "\n")
+
+
+class SettingsDialog(QtWidgets.QDialog):
+    def __init__(self, parent: QtWidgets.QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Settings")
+        self.resize(760, 720)
+        self.setMinimumSize(680, 620)
+
+        values = read_env_values()
+        layout = QtWidgets.QVBoxLayout(self)
+        tabs = QtWidgets.QTabWidget()
+        layout.addWidget(tabs)
+
+        discord_tab = QtWidgets.QWidget()
+        discord_layout = QtWidgets.QFormLayout(discord_tab)
+        discord_layout.setContentsMargins(24, 24, 24, 24)
+        discord_layout.setSpacing(14)
+        self.live_webhook = QtWidgets.QLineEdit(values["LIVE_WEBHOOK_URL"])
+        self.video_webhook = QtWidgets.QLineEdit(values["VIDEO_WEBHOOK_URL"])
+        self.live_webhook.setEchoMode(QtWidgets.QLineEdit.Password)
+        self.video_webhook.setEchoMode(QtWidgets.QLineEdit.Password)
+        discord_layout.addRow("Live webhook URL", self.live_webhook)
+        discord_layout.addRow("Video webhook URL", self.video_webhook)
+        tabs.addTab(discord_tab, "Discord")
+
+        platforms_tab = QtWidgets.QWidget()
+        platforms_layout = QtWidgets.QFormLayout(platforms_tab)
+        platforms_layout.setContentsMargins(24, 24, 24, 24)
+        platforms_layout.setSpacing(14)
+        self.twitch_client_id = QtWidgets.QLineEdit(values["TWITCH_CLIENT_ID"])
+        self.twitch_client_secret = QtWidgets.QLineEdit(
+            values["TWITCH_CLIENT_SECRET"]
+        )
+        self.twitch_client_secret.setEchoMode(QtWidgets.QLineEdit.Password)
+        self.twitch_channels = QtWidgets.QLineEdit(values["TWITCH_CHANNELS"])
+        self.youtube_channels = QtWidgets.QLineEdit(
+            values["YOUTUBE_CHANNEL_IDS"]
+        )
+        self.kick_channels = QtWidgets.QLineEdit(values["KICK_CHANNELS"])
+        platforms_layout.addRow("Twitch client ID", self.twitch_client_id)
+        platforms_layout.addRow("Twitch client secret", self.twitch_client_secret)
+        platforms_layout.addRow("Twitch channels", self.twitch_channels)
+        platforms_layout.addRow("YouTube channel IDs", self.youtube_channels)
+        platforms_layout.addRow("Kick channels", self.kick_channels)
+        tabs.addTab(platforms_tab, "Platforms")
+
+        general_tab = QtWidgets.QWidget()
+        general_layout = QtWidgets.QFormLayout(general_tab)
+        general_layout.setContentsMargins(24, 24, 24, 24)
+        general_layout.setSpacing(14)
+        self.poll_seconds = QtWidgets.QSpinBox()
+        self.poll_seconds.setRange(1, 86400)
+        self.poll_seconds.setValue(int(values["POLL_SECONDS"] or 60))
+        self.confirmation_seconds = QtWidgets.QSpinBox()
+        self.confirmation_seconds.setRange(1, 86400)
+        self.confirmation_seconds.setValue(
+            int(values["LIVE_CONFIRMATION_SECONDS"] or 180)
+        )
+        self.mention_everyone = QtWidgets.QCheckBox("Mention @everyone")
+        self.mention_everyone.setChecked(
+            values["MENTION_EVERYONE"].strip().lower()
+            in {"1", "true", "yes", "on"}
+        )
+        self.mention_role_id = QtWidgets.QLineEdit(values["MENTION_ROLE_ID"])
+        self.mention_role_id.setValidator(
+            QtGui.QRegularExpressionValidator(
+                QtCore.QRegularExpression(r"\d*"),
+                self,
+            )
+        )
+        self.state_file = QtWidgets.QLineEdit(values["STATE_FILE"] or "notification_state.json")
+        general_layout.addRow("Poll seconds", self.poll_seconds)
+        general_layout.addRow("Live confirmation seconds", self.confirmation_seconds)
+        general_layout.addRow("", self.mention_everyone)
+        general_layout.addRow("Mention role ID", self.mention_role_id)
+        general_layout.addRow("State file", self.state_file)
+        tabs.addTab(general_tab, "General")
+
+        buttons = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Save
+            | QtWidgets.QDialogButtonBox.Cancel
+        )
+        buttons.accepted.connect(self._save)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def _save(self) -> None:
+        values = {
+            "LIVE_WEBHOOK_URL": self.live_webhook.text().strip(),
+            "VIDEO_WEBHOOK_URL": self.video_webhook.text().strip(),
+            "TWITCH_CLIENT_ID": self.twitch_client_id.text().strip(),
+            "TWITCH_CLIENT_SECRET": self.twitch_client_secret.text().strip(),
+            "TWITCH_CHANNELS": self.twitch_channels.text().strip(),
+            "YOUTUBE_CHANNEL_IDS": self.youtube_channels.text().strip(),
+            "KICK_CHANNELS": self.kick_channels.text().strip(),
+            "POLL_SECONDS": str(self.poll_seconds.value()),
+            "LIVE_CONFIRMATION_SECONDS": str(self.confirmation_seconds.value()),
+            "MENTION_EVERYONE": (
+                "true" if self.mention_everyone.isChecked() else "false"
+            ),
+            "MENTION_ROLE_ID": self.mention_role_id.text().strip(),
+            "STATE_FILE": self.state_file.text().strip()
+            or "notification_state.json",
+        }
+        try:
+            write_env_values(values)
+        except OSError as error:
+            QtWidgets.QMessageBox.critical(
+                self,
+                "Unable to save settings",
+                str(error),
+            )
+            return
+        self.accept()
 
 
 class DashboardWindow(QtWidgets.QMainWindow):
@@ -337,10 +519,12 @@ class DashboardWindow(QtWidgets.QMainWindow):
         self.start_button = QtWidgets.QPushButton("START")
         self.stop_button = QtWidgets.QPushButton("STOP")
         self.test_button = QtWidgets.QPushButton("TEST")
+        self.settings_button = QtWidgets.QPushButton("SETTINGS")
         for button in (
             self.start_button,
             self.stop_button,
             self.test_button,
+            self.settings_button,
         ):
             button.setMinimumHeight(54)
             button.setCursor(QtCore.Qt.PointingHandCursor)
@@ -348,6 +532,7 @@ class DashboardWindow(QtWidgets.QMainWindow):
         self.start_button.setObjectName("startButton")
         self.stop_button.setObjectName("darkButton")
         self.test_button.setObjectName("darkButton")
+        self.settings_button.setObjectName("darkButton")
         button_style = """
             QPushButton {
                 color: #9e91aa;
@@ -391,14 +576,17 @@ class DashboardWindow(QtWidgets.QMainWindow):
         self.start_button.setStyleSheet(button_style)
         self.stop_button.setStyleSheet(button_style)
         self.test_button.setStyleSheet(button_style)
+        self.settings_button.setStyleSheet(button_style)
 
         self.start_button.clicked.connect(self._start_bot)
         self.stop_button.clicked.connect(self._stop_bot)
         self.test_button.clicked.connect(self._test_webhook)
+        self.settings_button.clicked.connect(self._open_settings)
 
         button_column.addWidget(self.start_button)
         button_column.addWidget(self.stop_button)
         button_column.addWidget(self.test_button)
+        button_column.addWidget(self.settings_button)
 
         controls.addWidget(status_card, 1)
         controls.addLayout(button_column)
@@ -407,8 +595,7 @@ class DashboardWindow(QtWidgets.QMainWindow):
         cards = QtWidgets.QHBoxLayout()
         cards.setContentsMargins(0, 0, 0, 0)
         cards.setSpacing(18)
-        cards.addWidget(
-            PlatformCard(
+        self.twitch_card = PlatformCard(
                 "Twitch",
                 channel_detail(len(bot.TWITCH_CHANNELS)),
                 "#9146FF",
@@ -416,9 +603,7 @@ class DashboardWindow(QtWidgets.QMainWindow):
                 if bot.TWITCH_CHANNELS
                 else "No channels configured",
             )
-        )
-        cards.addWidget(
-            PlatformCard(
+        self.kick_card = PlatformCard(
                 "Kick",
                 channel_detail(len(bot.KICK_CHANNELS)),
                 "#53FC18",
@@ -426,9 +611,7 @@ class DashboardWindow(QtWidgets.QMainWindow):
                 if bot.KICK_CHANNELS
                 else "No channels configured",
             )
-        )
-        cards.addWidget(
-            PlatformCard(
+        self.youtube_card = PlatformCard(
                 "YouTube",
                 channel_detail(len(bot.YOUTUBE_CHANNEL_IDS)),
                 "#FF3D4F",
@@ -436,7 +619,9 @@ class DashboardWindow(QtWidgets.QMainWindow):
                 if bot.YOUTUBE_CHANNEL_IDS
                 else "No channels configured",
             )
-        )
+        cards.addWidget(self.twitch_card)
+        cards.addWidget(self.kick_card)
+        cards.addWidget(self.youtube_card)
         dashboard_layout.addLayout(cards)
 
         activity_label = QtWidgets.QLabel("ACTIVITY")
@@ -542,6 +727,41 @@ class DashboardWindow(QtWidgets.QMainWindow):
             bot.logger.info("Test notification sent")
         else:
             bot.logger.warning("Test notification failed")
+
+    def _open_settings(self) -> None:
+        dialog = SettingsDialog(self)
+        if dialog.exec() != QtWidgets.QDialog.Accepted:
+            return
+
+        try:
+            bot.reload_configuration()
+        except ValueError as error:
+            QtWidgets.QMessageBox.critical(
+                self,
+                "Unable to apply settings",
+                str(error),
+            )
+            return
+
+        self.twitch_card.update_values(
+            channel_detail(len(bot.TWITCH_CHANNELS)),
+            "Live monitor active"
+            if bot.TWITCH_CHANNELS
+            else "No channels configured",
+        )
+        self.kick_card.update_values(
+            channel_detail(len(bot.KICK_CHANNELS)),
+            "Live monitor active"
+            if bot.KICK_CHANNELS
+            else "No channels configured",
+        )
+        self.youtube_card.update_values(
+            channel_detail(len(bot.YOUTUBE_CHANNEL_IDS)),
+            "Feed monitor active"
+            if bot.YOUTUBE_CHANNEL_IDS
+            else "No channels configured",
+        )
+        bot.logger.info("Settings saved and applied")
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
         if self.worker is not None and self.worker.isRunning():

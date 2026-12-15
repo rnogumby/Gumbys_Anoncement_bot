@@ -71,26 +71,63 @@ def env_bool(name: str, default: bool = False) -> bool:
     raise ValueError(f"{name} must be true or false")
 
 
-LIVE_WEBHOOK_URL = os.getenv("LIVE_WEBHOOK_URL")
-VIDEO_WEBHOOK_URL = os.getenv("VIDEO_WEBHOOK_URL")
-POLL_SECONDS = env_int("POLL_SECONDS", 60)
-LIVE_CONFIRMATION_SECONDS = env_int("LIVE_CONFIRMATION_SECONDS", 180)
-MENTION_EVERYONE = env_bool("MENTION_EVERYONE")
-MENTION_ROLE_ID = env_int("MENTION_ROLE_ID")
-STATE_FILE = resolve_state_file(
-    os.getenv("STATE_FILE") or "notification_state.json"
-)
+def reload_configuration() -> None:
+    global LIVE_WEBHOOK_URL
+    global VIDEO_WEBHOOK_URL
+    global POLL_SECONDS
+    global LIVE_CONFIRMATION_SECONDS
+    global MENTION_EVERYONE
+    global MENTION_ROLE_ID
+    global STATE_FILE
+    global TWITCH_CLIENT_ID
+    global TWITCH_CLIENT_SECRET
+    global TWITCH_CHANNELS
+    global YOUTUBE_CHANNEL_IDS
+    global KICK_CHANNELS
+    global state
 
-TWITCH_CLIENT_ID = os.getenv("TWITCH_CLIENT_ID")
-TWITCH_CLIENT_SECRET = os.getenv("TWITCH_CLIENT_SECRET")
-TWITCH_CHANNELS = csv_list(os.getenv("TWITCH_CHANNELS"))
-YOUTUBE_CHANNEL_IDS = csv_list(os.getenv("YOUTUBE_CHANNEL_IDS"))
-KICK_CHANNELS = csv_list(os.getenv("KICK_CHANNELS"))
+    load_dotenv(application_directory() / ".env", override=True)
 
-if POLL_SECONDS <= 0:
-    raise ValueError("POLL_SECONDS must be greater than zero")
-if LIVE_CONFIRMATION_SECONDS <= 0:
-    raise ValueError("LIVE_CONFIRMATION_SECONDS must be greater than zero")
+    live_webhook_url = os.getenv("LIVE_WEBHOOK_URL")
+    video_webhook_url = os.getenv("VIDEO_WEBHOOK_URL")
+    poll_seconds = env_int("POLL_SECONDS", 60)
+    live_confirmation_seconds = env_int("LIVE_CONFIRMATION_SECONDS", 180)
+    mention_everyone = env_bool("MENTION_EVERYONE")
+    mention_role_id = env_int("MENTION_ROLE_ID")
+    state_file = resolve_state_file(
+        os.getenv("STATE_FILE") or "notification_state.json"
+    )
+    twitch_client_id = os.getenv("TWITCH_CLIENT_ID")
+    twitch_client_secret = os.getenv("TWITCH_CLIENT_SECRET")
+    twitch_channels = csv_list(os.getenv("TWITCH_CHANNELS"))
+    youtube_channel_ids = csv_list(os.getenv("YOUTUBE_CHANNEL_IDS"))
+    kick_channels = csv_list(os.getenv("KICK_CHANNELS"))
+
+    if poll_seconds <= 0:
+        raise ValueError("POLL_SECONDS must be greater than zero")
+    if live_confirmation_seconds <= 0:
+        raise ValueError("LIVE_CONFIRMATION_SECONDS must be greater than zero")
+
+    LIVE_WEBHOOK_URL = live_webhook_url
+    VIDEO_WEBHOOK_URL = video_webhook_url
+    POLL_SECONDS = poll_seconds
+    LIVE_CONFIRMATION_SECONDS = live_confirmation_seconds
+    MENTION_EVERYONE = mention_everyone
+    MENTION_ROLE_ID = mention_role_id
+    STATE_FILE = state_file
+    TWITCH_CLIENT_ID = twitch_client_id
+    TWITCH_CLIENT_SECRET = twitch_client_secret
+    TWITCH_CHANNELS = twitch_channels
+    YOUTUBE_CHANNEL_IDS = youtube_channel_ids
+    KICK_CHANNELS = kick_channels
+
+    if "state" in globals():
+        state = NotificationState(STATE_FILE)
+    if "pending_live_alerts" in globals():
+        pending_live_alerts.clear()
+
+
+reload_configuration()
 
 
 class NotificationState:

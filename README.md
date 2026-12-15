@@ -20,7 +20,55 @@ are not repeated after a restart.
 - YouTube channel IDs only if YouTube alerts are used
 - Kick usernames only if Kick alerts are used
 
-## 1. Install Python dependencies
+## Recommended: Use the installer
+
+The installer downloads the application, installs Python if needed, creates a
+virtual environment, installs dependencies, creates `.env`, adds a launcher,
+and opens the dashboard.
+
+### Windows
+
+Download `installer.exe` from the latest release and run it. To build it from
+this project:
+
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File .\build_installer.ps1
+.\dist\installer.exe
+```
+
+The installer uses `%LOCALAPPDATA%\Programs\GumbysAnnouncementBot` by default.
+Use `.\dist\installer.exe --target C:\path\to\folder` to choose another folder.
+
+### Linux
+
+Run the standalone installer:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rnogumby/Gumbys_Anoncement_bot/main/install.sh | bash
+```
+
+Or, from a cloned project:
+
+```sh
+./install.sh
+```
+
+The Linux installer uses `~/.local/share/gumbys-announcement-bot` by default.
+Pass `--target /path/to/folder` to choose another folder. It installs Python
+with the system package manager when needed.
+
+The installer creates `.env` from `.env.example` without replacing an existing
+`.env`. It also creates `run_gui.sh` on Linux or `run_gui.cmd` on Windows.
+
+To install without opening the dashboard:
+
+```sh
+./install.sh --no-launch
+```
+
+## Manual setup
+
+### 1. Install Python dependencies
 
 Open PowerShell in the bot folder and run:
 
@@ -34,7 +82,7 @@ If `py` is unavailable, use:
 python -m pip install -r requirements.txt
 ```
 
-## 2. Create two Discord webhooks
+### 2. Create two Discord webhooks
 
 The bot uses one webhook for Twitch, Kick, and YouTube live alerts, and another
 for YouTube uploaded videos.
@@ -50,7 +98,7 @@ For each channel:
 You need the **Manage Webhooks** permission in both channels. The webhook URL
 acts as a secret password, so do not share it or commit it to Git.
 
-## 4. Configure the `.env` file
+### 3. Configure the `.env` file
 
 Copy `.env.example` to `.env`, then enter your values.
 
@@ -168,7 +216,7 @@ The JSON file used to remember seen streams and videos. The default is
 Do not delete this file if you want the bot to remember which alerts it has
 already sent.
 
-## 5. Run the bot
+### 4. Run the bot
 
 From the bot folder:
 
@@ -197,6 +245,11 @@ The dashboard uses the same `.env` configuration as `bot.py`. When you launch
 **Start** click is required. Use **Stop** to shut it down cleanly, **Start** to
 restart it, and **Test** to send a test notification to `LIVE_WEBHOOK_URL`.
 
+Use **Settings** in the dashboard to edit all `.env` values without opening a
+text editor. The settings dialog updates the `.env` file beside the application
+and applies the values immediately. Existing comments and unrecognized keys
+in `.env` are preserved.
+
 The console should show:
 
 ```text
@@ -205,7 +258,7 @@ Webhook notification bot started
 
 Keep the PowerShell window open while the bot is running.
 
-## 6. Test the notifications
+### 5. Test the notifications
 
 ### First-run behavior
 
