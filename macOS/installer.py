@@ -179,7 +179,13 @@ def download_source(source_url: str, temp_directory: Path) -> Path:
     extracted.mkdir()
     safe_extract(zip_path, extracted)
 
-    for candidate in (extracted, *extracted.iterdir()):
+    candidates = (
+        extracted,
+        *(candidate for candidate in extracted.rglob("*") if candidate.is_dir()),
+    )
+    for candidate in candidates:
+        if not candidate.is_dir():
+            continue
         if all((candidate / name).exists() for name in REQUIRED_SOURCE_FILES):
             return candidate
     raise InstallerError("Downloaded source did not contain the application files.")
@@ -305,6 +311,10 @@ def launch_application(target: Path, venv_python: Path) -> None:
     if os.name == "nt":
         pythonw = venv_python.parent / "pythonw.exe"
         subprocess.Popen([str(pythonw), str(target / "gui.py")], cwd=target)
+        return
+
+    if sys.platform == "darwin":
+        subprocess.Popen([str(venv_python), str(target / "gui.py")], cwd=target)
         return
 
     if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):

@@ -2,36 +2,63 @@
 
 This guide supports macOS only.
 
-## 1. Download this folder
+## Install with curl
 
-Download the `macOS` folder and enter it.
-
-## 2. Install Python
-
-Install Homebrew if needed, then install Python 3.10 or newer:
+Run the installer directly:
 
 ```sh
-brew install python
+curl -fsSL https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/refs/heads/main/macOS/install.sh | sh
 ```
 
-Confirm the version:
+To choose another location:
 
 ```sh
-python3 --version
+curl -fsSL https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/refs/heads/main/macOS/install.sh | sh -s -- --target /path/to/folder
 ```
 
-## 3. Install
+To install without opening the dashboard:
 
 ```sh
-chmod +x install.sh
+curl -fsSL https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/refs/heads/main/macOS/install.sh | sh -s -- --no-launch
+```
+
+## Install with install.sh
+
+Download this `macOS` folder, then run:
+
+```sh
 ./install.sh
 ```
 
-The folder contains the application source, installer, requirements, and
-example configuration. The installer creates a virtual environment and
-launches the dashboard.
+The folder contains the installer and application source. The installer:
 
-## 4. Configure
+- Uses the application source included in this folder.
+- Installs Python with Homebrew when needed.
+- Creates a virtual environment.
+- Installs dependencies.
+- Creates `.env`.
+- Creates `run_gui.sh`.
+- Opens the dashboard.
+
+The default install location is:
+
+```text
+~/.local/share/gumbys-announcement-bot
+```
+
+To choose another location:
+
+```sh
+./install.sh --target /path/to/folder
+```
+
+To install without opening the dashboard:
+
+```sh
+./install.sh --no-launch
+```
+
+## Configure
 
 Open **Settings** in the dashboard and enter your Discord webhook URLs and any
 platform credentials. The settings dialog writes `.env`.
@@ -41,16 +68,21 @@ secret.
 
 Use `.env.example` as the complete list of available `.env` values.
 
+## Run
+
+```sh
+~/.local/share/gumbys-announcement-bot/run_gui.sh
+```
+
 The dashboard starts the bot automatically. Use **Stop** to stop it and
 **Start** to restart it.
 
 ## Uninstall
 
-Stop the dashboard and delete this folder:
+Stop the dashboard, then delete:
 
 ```sh
-cd ..
-rm -rf macOS
+rm -rf ~/.local/share/gumbys-announcement-bot
 ```
 
 Keep `notification_state.json` before deleting if you want to preserve

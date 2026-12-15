@@ -2,7 +2,9 @@
 
 set -eu
 
+INSTALLER_URL="https://github.com/rnogumby/Gumbys_Anoncement_bot/raw/refs/heads/main/macOS/installer.py"
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+LOCAL_INSTALLER="$SCRIPT_DIR/installer.py"
 
 if command -v python3 >/dev/null 2>&1; then
     PYTHON=python3
@@ -20,4 +22,15 @@ if ! "$PYTHON" -c 'import sys; raise SystemExit(sys.version_info < (3, 10))'; th
     exit 1
 fi
 
-exec "$PYTHON" "$SCRIPT_DIR/installer.py" "$@"
+if [ -f "$LOCAL_INSTALLER" ]; then
+    INSTALLER="$LOCAL_INSTALLER"
+else
+    TEMP_INSTALLER=$(mktemp)
+    trap 'rm -f "$TEMP_INSTALLER"' EXIT
+    "$PYTHON" -c \
+        'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' \
+        "$INSTALLER_URL" "$TEMP_INSTALLER"
+    INSTALLER="$TEMP_INSTALLER"
+fi
+
+exec "$PYTHON" "$INSTALLER" "$@"
